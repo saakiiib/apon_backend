@@ -1,0 +1,2 @@
+@extends('layout')
+@section('content')<div class="card"><p class="small">PERSONAL AND FAMILY CARE</p><h1>Your health, always with you.</h1><p>A personal medication reminder and health management platform in development. The app does not diagnose or replace your healthcare professional. Online medicine ordering is not available.</p><p><a href="/admin/login">Operations sign in</a></p></div>@endsection

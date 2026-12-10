@@ -1,0 +1,6 @@
+@extends('layout')
+@section('title','Pharmacy pilot dashboard')
+@section('header')<form method="post" action="/partner/logout">@csrf<button>Sign out</button></form>@endsection
+@section('content')<h1>{{$partner->name}}</h1><p>Test requests only. No customer identity, medication dispensing, prescription validation or payment is authorised here.</p>
+@forelse($requests as $r)<div class="card"><h2>Request #{{$r->id}} · {{$r->status}}</h2><p>{{$r->description}}</p>@if($r->quote_paisa!==null)<p>Simulated quote: BDT {{number_format($r->quote_paisa/100,2)}}</p>@endif
+@if(in_array($r->status,['submitted','reviewed','confirmed']))<form method="post" action="/partner/requests/{{$r->id}}">@csrf @if($r->status==='submitted')<button name="action" value="review">Mark test review</button> @elseif($r->status==='reviewed')<label>Test quote in paisa (100 = BDT 1)</label><input type="number" name="quote_paisa" min="1" max="10000000"><p><button name="action" value="quote">Send simulated quote</button></p> @else<button name="action" value="simulate_complete">Complete simulation</button>@endif @if(in_array($r->status,['submitted','reviewed']))<button class="secondary" name="action" value="decline">Decline</button>@endif</form>@endif</div>@empty<div class="card">No test requests.</div>@endforelse {{$requests->links()}} @endsection
