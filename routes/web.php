@@ -4,6 +4,8 @@ use App\Http\Controllers\AdminController as A;
 use App\Http\Controllers\PilotAdminController as PA;
 use App\Http\Controllers\PartnerController as P;
 Route::get('/',fn()=>view('landing'));
+Route::view('/privacy','privacy');
+Route::view('/support','support');
 Route::get('/admin/login',[A::class,'loginPage'])->name('login');
 Route::post('/admin/login',[A::class,'login'])->middleware('throttle:admin-login');
 Route::middleware('auth')->prefix('admin')->group(function(){

@@ -39,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('care-documents-write', fn (Request $request) => Limit::perMinute(8)->by($byUserOrIp($request)));
         RateLimiter::for('care-documents-read', fn (Request $request) => Limit::perMinute(8)->by($byUserOrIp($request)));
         RateLimiter::for('pharmacy-requests-write', fn (Request $request) => Limit::perMinute(8)->by($byUserOrIp($request)));
+        RateLimiter::for('care-shares-write', fn (Request $request) => Limit::perMinute(5)->by($byUserOrIp($request)));
         RateLimiter::for('pilot-grant', fn (Request $request) => Limit::perMinute(10)->by($byUserOrIp($request)));
     }
 }
