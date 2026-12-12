@@ -6,6 +6,7 @@ use App\Http\Controllers\PilotAdminController as PA;
 use App\Http\Controllers\PartnerController as P;
 use App\Http\Controllers\AdminOperationsController as O;
 use App\Http\Middleware\AdminPermission as AP;
+use App\Http\Controllers\ServiceAccessController as SA;
 Route::get('/',fn()=>view('landing'));
 Route::view('/privacy','privacy');
 Route::view('/support','support');
@@ -21,6 +22,9 @@ Route::middleware('auth')->prefix('admin')->group(function(){
     Route::get('/medicines',[W::class,'catalogue'])->middleware(AP::class.':catalogue');
     Route::get('/medicines/{id}/edit',[W::class,'edit'])->whereNumber('id')->middleware(AP::class.':catalogue');
     Route::post('/medicines/{id}/edit',[W::class,'update'])->whereNumber('id')->middleware(AP::class.':catalogue');
+    Route::get('/services',[SA::class,'page'])->middleware(AP::class.':settings');
+    Route::post('/services',[SA::class,'save'])->middleware(AP::class.':settings')->middleware('throttle:ops-write');
+    Route::post('/accounts/{id}/intro-approval',[SA::class,'approve'])->whereNumber('id')->middleware(AP::class.':subscriptions')->middleware(AP::class.':accounts')->middleware('throttle:pilot-grant');
     Route::get('/subscriptions',[W::class,'subscriptions'])->middleware(AP::class.':subscriptions');
     Route::get('/pharmacies',[W::class,'pharmacies'])->middleware(AP::class.':partners-manage');
     Route::get('/requests',[W::class,'requests'])->middleware(AP::class.':partners-read');

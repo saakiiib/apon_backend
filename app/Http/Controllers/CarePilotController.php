@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Support\Pilot;
+use App\Support\ServiceAccess;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -17,7 +18,7 @@ class CarePilotController extends Controller {
         $u=Pilot::consumer($r); $kind=$r->validate(['kind'=>'required|in:profile,reading,appointment','fictional'=>'required|accepted'])['kind'];
         $data=$this->validatedEntry($r,$kind);
         $row=DB::transaction(function() use($u,$kind,$data){
-            $locked=User::whereKey($u->id)->lockForUpdate()->firstOrFail(); abort_unless(Pilot::premium($locked),403);
+            $locked=User::whereKey($u->id)->lockForUpdate()->firstOrFail(); ServiceAccess::require($kind,$locked);
             $count=DB::table('care_entries')->where('user_id',$u->id)->where('kind',$kind)->count();
             abort_if($count>=($kind==='profile'?5:250),422,'Staging entry limit reached.');
             $id=DB::table('care_entries')->insertGetId(['user_id'=>$u->id,'kind'=>$kind,'payload'=>Crypt::encryptString(json_encode($data,JSON_THROW_ON_ERROR)),'created_at'=>now(),'updated_at'=>now()]);
@@ -41,7 +42,7 @@ class CarePilotController extends Controller {
         DB::transaction(function() use($u,$kind,$data,$id){
             $locked=User::whereKey($u->id)->lockForUpdate()->firstOrFail();
             $row=DB::table('care_entries')->where('user_id',$u->id)->where('kind',$kind)->where('id',$id)->lockForUpdate()->first(); abort_unless($row,404);
-            abort_unless(Pilot::premium($locked),403);
+            ServiceAccess::require($kind,$locked);
             // A changed reading is not the reading previously consented to share.
             if($kind==='reading') DB::table('care_shares')->where('owner_id',$u->id)->where('entry_id',$id)->whereNull('revoked_at')->update(['revoked_at'=>now(),'updated_at'=>now()]);
             DB::table('care_entries')->where('id',$id)->where('user_id',$u->id)->update(['payload'=>Crypt::encryptString(json_encode($data,JSON_THROW_ON_ERROR)),'updated_at'=>now()]);
@@ -63,7 +64,7 @@ class CarePilotController extends Controller {
         DB::transaction(function() use($u,$v,$id) {
             $locked=User::whereKey($u->id)->lockForUpdate()->firstOrFail();
             $d=DB::table('care_documents')->where('user_id',$u->id)->where('id',$id)->lockForUpdate()->first(); abort_unless($d,404);
-            abort_unless(Pilot::premium($locked),403);
+            ServiceAccess::require('documents',$locked);
             $meta=$d->metadata_cipher ? json_decode(Crypt::decryptString($d->metadata_cipher),true,512,JSON_THROW_ON_ERROR) : [];
             if(!isset($meta['original_filename']) && !isset($meta['legacy_label'])) $meta['legacy_label']=Crypt::decryptString($d->label);
             $meta=array_replace($meta,array_intersect_key($v,$this->metadataRules()));
@@ -76,11 +77,11 @@ class CarePilotController extends Controller {
         return Pilot::json(['items'=>$rows->map(fn($d)=>$this->documentItem($d))->all()]);
     }
     public function upload(Request $r) {
-        $u=Pilot::consumer($r); abort_unless(Pilot::premium($u),403); $v=$r->validate(['label'=>'required|string|max:100','mime'=>'required|in:application/pdf,image/png,image/jpeg','content'=>'required|string|max:2796204','fictional'=>'required|accepted']+$this->metadataRules()+['original_filename'=>'nullable|string|max:255']);
+        $u=Pilot::consumer($r); ServiceAccess::require('documents',$u); $v=$r->validate(['label'=>'required|string|max:100','mime'=>'required|in:application/pdf,image/png,image/jpeg','content'=>'required|string|max:2796204','fictional'=>'required|accepted']+$this->metadataRules()+['original_filename'=>'nullable|string|max:255']);
         $bytes=base64_decode($v['content'],true); abort_if($bytes===false || strlen($bytes)<8 || strlen($bytes)>2097152,422,'File must be 2 MiB or smaller.');
         $signature=match($v['mime']){'application/pdf'=>'%PDF-','image/png'=>"\x89PNG\r\n\x1a\n",'image/jpeg'=>"\xff\xd8\xff"}; abort_unless(str_starts_with($bytes,$signature),422,'Unexpected file signature.');
         $id=DB::transaction(function()use($u,$v,$bytes){
-            $locked=User::whereKey($u->id)->lockForUpdate()->firstOrFail(); abort_unless(Pilot::premium($locked),403);
+            $locked=User::whereKey($u->id)->lockForUpdate()->firstOrFail(); ServiceAccess::require('documents',$locked);
             $q=DB::table('care_documents')->where('user_id',$u->id); abort_if($q->count()>=50 || $q->sum('size_bytes')+strlen($bytes)>20*1024*1024,422,'Staging storage limit reached.');
             $id=DB::table('care_documents')->insertGetId(['user_id'=>$u->id,'label'=>Crypt::encryptString($v['label']),'mime'=>$v['mime'],'size_bytes'=>strlen($bytes),'ciphertext'=>Crypt::encryptString($bytes),'metadata_cipher'=>Crypt::encryptString(json_encode(array_intersect_key($v,$this->metadataRules()+['original_filename'=>true]),JSON_THROW_ON_ERROR)),'created_at'=>now(),'updated_at'=>now()]); Pilot::audit($u,'document.created','document',$id); return $id;
         }); return Pilot::json(['id'=>$id],201);

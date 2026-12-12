@@ -8,7 +8,7 @@ use Tests\TestCase;
 class AponFoundationTest extends TestCase {
     use RefreshDatabase;
     public function test_v3_service_status_exposes_no_health_data():void {
-        $this->getJson('/api/v1/status')->assertOk()->assertJsonPath('release','V11')->assertJsonPath('medical_sync_enabled',false)->assertJsonPath('premium_checkout_enabled',false)->assertJsonPath('pharmacy_orders_enabled',false);
+        $this->getJson('/api/v1/status')->assertOk()->assertJsonPath('release','V12')->assertJsonPath('medical_sync_enabled',false)->assertJsonPath('premium_checkout_enabled',false)->assertJsonPath('pharmacy_orders_enabled',false);
     }
     public function test_unscoped_consumer_token_is_rejected():void {
         $u=User::factory()->create(); $token=$u->createToken('test',['other'])->plainTextToken;

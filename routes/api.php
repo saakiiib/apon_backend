@@ -4,11 +4,13 @@ use App\Http\Controllers\PlatformController as P;
 use App\Http\Controllers\CarePilotController as C;
 use App\Http\Controllers\RefillPilotController as R;
 use App\Http\Controllers\CareShareController as S;
+use App\Http\Controllers\ServiceAccessController as SA;
 Route::prefix('v1')->group(function(){
     Route::get('/status',[P::class,'status'])->middleware('throttle:api-public');
     Route::get('/app-info',[P::class,'appInfo'])->middleware('throttle:api-public');
     Route::get('/plans',[P::class,'plans'])->middleware('throttle:api-public');
     Route::get('/catalogue',[P::class,'catalogue'])->middleware('throttle:api-public');
+    Route::get('/catalogue/{id}',[P::class,'catalogueDetail'])->whereNumber('id')->middleware('throttle:api-public');
     Route::post('/auth/register',[P::class,'register'])->middleware('throttle:auth-register');
     Route::post('/auth/login',[P::class,'login'])->middleware('throttle:auth-login');
     Route::middleware(['auth:sanctum','throttle:api-authenticated'])->group(function(){
@@ -31,6 +33,7 @@ Route::prefix('v1')->group(function(){
         Route::post('/care/shares/accept',[S::class,'accept'])->middleware('throttle:care-shares-write');
         Route::get('/care/shares/{id}',[S::class,'reading'])->whereNumber('id');
         Route::delete('/care/shares/{id}',[S::class,'revoke'])->whereNumber('id');
+        Route::post('/membership/intro',[SA::class,'claim'])->middleware('throttle:pilot-grant');
         Route::get('/me',[P::class,'me']);
         Route::patch('/me',[P::class,'updateProfile']);
         Route::post('/auth/logout',[P::class,'logout']);

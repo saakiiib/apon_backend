@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\Pilot;
+use App\Support\ServiceAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ class CareShareController extends Controller {
         $u=$this->consumer($r); $v=$r->validate(['entry_id'=>'required|integer|min:1','fictional'=>'required|accepted']);
         $code=bin2hex(random_bytes(16));
         $id=DB::transaction(function()use($u,$v,$code){
-            $owner=User::whereKey($u->id)->lockForUpdate()->firstOrFail(); abort_unless(Pilot::premium($owner),403);
+            $owner=User::whereKey($u->id)->lockForUpdate()->firstOrFail(); ServiceAccess::require('sharing',$owner);
             $entry=DB::table('care_entries')->where('id',$v['entry_id'])->where('user_id',$u->id)->where('kind','reading')->lockForUpdate()->first(); abort_unless($entry,404);
             abort_if(DB::table('care_shares')->where('owner_id',$u->id)->where('expires_at','>',now())->whereNull('revoked_at')->count()>=10,422,'Active sharing limit reached.');
             $id=DB::table('care_shares')->insertGetId(['owner_id'=>$u->id,'entry_id'=>$entry->id,'code_hash'=>hash('sha256',$code),'invite_expires_at'=>now()->addMinutes(15),'expires_at'=>now()->addHours(24),'created_at'=>now(),'updated_at'=>now()]);
@@ -42,7 +43,7 @@ class CareShareController extends Controller {
         $id=DB::transaction(function()use($u,$v){
             $s=DB::table('care_shares')->where('code_hash',hash('sha256',strtolower($v['code'])))->lockForUpdate()->first();
             abort_unless($s && !$s->accepted_at && !$s->revoked_at && now()->lt($s->invite_expires_at) && now()->lt($s->expires_at) && $s->owner_id!=$u->id,404,'Invitation unavailable.');
-            $owner=User::find($s->owner_id); abort_unless($owner&&Pilot::premium($owner),404,'Invitation unavailable.');
+            $owner=User::find($s->owner_id); abort_unless($owner&&ServiceAccess::allows('sharing',$owner),404,'Invitation unavailable.');
             DB::table('care_shares')->where('id',$s->id)->update(['recipient_id'=>$u->id,'accepted_at'=>now(),'updated_at'=>now()]);
             Pilot::audit($u,'share.accepted','care_share',$s->id); return $s->id;
         }); return Pilot::json(['id'=>$id]);
@@ -50,7 +51,7 @@ class CareShareController extends Controller {
     public function reading(Request $r,int $id) {
         $u=$this->consumer($r);
         $row=DB::table('care_shares as s')->join('care_entries as e','e.id','=','s.entry_id')->whereColumn('s.owner_id','e.user_id')->where('s.id',$id)->where('s.recipient_id',$u->id)->whereNotNull('s.accepted_at')->whereNull('s.revoked_at')->where('s.expires_at','>',now())->where('e.kind','reading')->first(['e.payload','s.owner_id']);
-        abort_unless($row,404); $owner=User::find($row->owner_id); abort_unless($owner&&Pilot::premium($owner),404);
+        abort_unless($row,404); $owner=User::find($row->owner_id); abort_unless($owner&&ServiceAccess::allows('sharing',$owner),404);
         Pilot::audit($u,'share.viewed','care_share',$id);
         return Pilot::json(['data'=>json_decode(Crypt::decryptString($row->payload),true,512,JSON_THROW_ON_ERROR)]);
     }
