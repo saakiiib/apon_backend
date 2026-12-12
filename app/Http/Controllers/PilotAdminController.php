@@ -11,7 +11,7 @@ class PilotAdminController extends Controller {
     }
     public function grant(Request $r) {
         $this->guard($r); $v=$r->validate(['email'=>'required|email|max:254','days'=>'required|integer|min:0|max:30']);
-        DB::transaction(function()use($r,$v){$u=User::where('email',strtolower(trim($v['email'])))->where('is_admin',false)->where('is_partner',false)->lockForUpdate()->firstOrFail(); $u->premium_until=$v['days']?now()->addDays($v['days']):null; $u->save(); Pilot::audit($r->user(),'premium.staging_grant','account',$u->id);}); return back()->with('status','Test entitlement updated. No payment taken.');
+        DB::transaction(function()use($r,$v){$u=User::where('email',strtolower(trim($v['email'])))->where('is_admin',false)->where('is_partner',false)->lockForUpdate()->firstOrFail(); $u->premium_until=(int)$v['days']?now()->addDays((int)$v['days']):null; $u->save(); Pilot::audit($r->user(),'premium.staging_grant','account',$u->id);}); return back()->with('status','Test entitlement updated. No payment taken.');
     }
     public function partner(Request $r) {
         $this->guard($r); $v=$r->validate(['email'=>'required|email|max:254','name'=>'required|string|max:120','area'=>'required|string|max:120','district'=>'nullable|string|max:80','public_address'=>'nullable|string|max:240','licence_reference'=>'required|string|max:120']);

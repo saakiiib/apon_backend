@@ -30,4 +30,23 @@ class AdminWorkspaceTest extends TestCase {
         $this->post('/admin/accounts/'.$u->id.'/revoke-sessions',['confirmation'=>'1'])->assertRedirect('/admin/accounts');$this->assertSame(0,$u->tokens()->count());
         $this->post('/admin/accounts/'.$a->id.'/revoke-sessions',['confirmation'=>'1'])->assertNotFound();
     }
+    public function test_pilot_grant_accepts_string_days_from_browser_form(): void {
+        // Real <form> posts send days as a string ("7"); Carbon's addDays()
+        // requires int|float, so the controller must cast before calling it.
+        $a=$this->admin(); $consumer=User::factory()->create();
+        config(['apon.care_pilot'=>true]);
+        $this->actingAs($a)->from('/admin/subscriptions')
+            ->post('/admin/pilot/grant',['email'=>$consumer->email,'days'=>'7'])
+            ->assertRedirect('/admin/subscriptions')
+            ->assertSessionHas('status','Test entitlement updated. No payment taken.');
+        $consumer->refresh();
+        $this->assertNotNull($consumer->premium_until);
+        $this->assertTrue($consumer->premium_until->greaterThan(now()->addDays(6)));
+        $this->assertTrue($consumer->premium_until->lessThan(now()->addDays(8)));
+        $this->assertDatabaseHas('platform_audit_events',['action'=>'premium.staging_grant','subject_id'=>$consumer->id]);
+        $this->from('/admin/subscriptions')
+            ->post('/admin/pilot/grant',['email'=>$consumer->email,'days'=>'0'])
+            ->assertRedirect('/admin/subscriptions');
+        $this->assertNull($consumer->fresh()->premium_until);
+    }
 }
