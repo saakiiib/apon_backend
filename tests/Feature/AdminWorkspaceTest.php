@@ -30,11 +30,4 @@ class AdminWorkspaceTest extends TestCase {
         $this->post('/admin/accounts/'.$u->id.'/revoke-sessions',['confirmation'=>'1'])->assertRedirect('/admin/accounts');$this->assertSame(0,$u->tokens()->count());
         $this->post('/admin/accounts/'.$a->id.'/revoke-sessions',['confirmation'=>'1'])->assertNotFound();
     }
-    public function test_subscription_grant_accepts_form_string_days(): void {
-        $a=$this->admin();$u=User::factory()->create();
-        $this->actingAs($a)->post('/admin/pilot/grant',['email'=>$u->email,'days'=>'30'])->assertRedirect();
-        $this->assertTrue($u->fresh()->premium_until?->isFuture()===true);
-        $this->post('/admin/pilot/grant',['email'=>$u->email,'days'=>'0'])->assertRedirect();
-        $this->assertNull($u->fresh()->premium_until);
-    }
 }

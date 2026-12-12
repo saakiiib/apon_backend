@@ -5,7 +5,49 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 class RefillPilotController extends Controller {
-    public function partners(Request $r) {Pilot::consumer($r); return Pilot::json(['items'=>DB::table('pharmacy_partners')->where('approved',true)->orderBy('name')->orderBy('id')->limit(100)->get(['id','name','area'])]);}
+    public function partners(Request $r) {
+        Pilot::consumer($r);
+        $v = $r->validate([
+            'q'=>'nullable|string|max:100', 'district'=>'nullable|string|max:80',
+            'area'=>'nullable|string|max:120', 'page'=>'nullable|integer|min:1|max:100000',
+        ]);
+        $query = DB::table('pharmacy_partners')->where('approved', true);
+        // Bind all values. Escape wildcard syntax for literal substring matching.
+        $pattern = static fn(string $value) => '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower(trim($value))).'%';
+        if (trim($v['q'] ?? '') !== '') {
+            $like = $pattern($v['q']);
+            $query->where(function($q) use ($like) {
+                $q->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$like])
+                  ->orWhereRaw("LOWER(area) LIKE ? ESCAPE '!'", [$like])
+                  ->orWhereRaw("LOWER(district) LIKE ? ESCAPE '!'", [$like])
+                  ->orWhereRaw("LOWER(public_address) LIKE ? ESCAPE '!'", [$like]);
+            });
+        }
+        if (trim($v['district'] ?? '') !== '') {
+            $query->whereRaw('LOWER(district) = ?', [mb_strtolower(trim($v['district']))]);
+        }
+        if (trim($v['area'] ?? '') !== '') {
+            $query->whereRaw('LOWER(area) = ?', [mb_strtolower(trim($v['area']))]);
+        }
+        // Existing V7/V8 clients receive up to 100 items as before. V9 sends page.
+        $columns = ['id','name','area','district','public_address'];
+        $query->orderBy('name')->orderBy('id');
+        if (!isset($v['page'])) return Pilot::json(['items'=>$query->limit(100)->get($columns)]);
+        $page = (int)$v['page'];
+        $rows = $query->offset(($page-1)*25)->limit(26)->get($columns);
+        return Pilot::json(['items'=>$rows->take(25)->values(), 'next_page'=>$rows->count()>25 && $page<100000 ? $page+1 : null]);
+    }
+    public function locations(Request $r) {
+        Pilot::consumer($r);
+        $v = $r->validate(['district'=>'nullable|string|max:80']);
+        $query = DB::table('pharmacy_partners')->where('approved',true);
+        $districts = (clone $query)->whereNotNull('district')->where('district','<>','')->distinct()->orderBy('district')->limit(500)->pluck('district');
+        if (trim($v['district'] ?? '') !== '') {
+            $query->whereRaw('LOWER(district) = ?', [mb_strtolower(trim($v['district']))]);
+        }
+        $areas = $query->where('area','<>','')->distinct()->orderBy('area')->limit(500)->pluck('area');
+        return Pilot::json(['districts'=>$districts, 'areas'=>$areas]);
+    }
     public function index(Request $r) {$u=Pilot::consumer($r); $rows=DB::table('refill_requests')->where('user_id',$u->id)->orderByDesc('id')->limit(100)->get(); return Pilot::json(['items'=>$rows->map(fn($r)=>['id'=>$r->id,'partner_id'=>$r->pharmacy_partner_id,'description'=>Crypt::decryptString($r->request_cipher),'status'=>$r->status,'quote_paisa'=>$r->quote_paisa])->all()]);}
     public function create(Request $r) {
         $u=Pilot::consumer($r); $v=$r->validate(['partner_id'=>'required|integer','description'=>'required|string|max:300','fictional'=>'required|accepted']);

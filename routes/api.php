@@ -20,6 +20,7 @@ Route::prefix('v1')->group(function(){
         Route::get('/care/documents/{id}',[C::class,'download'])->whereNumber('id')->middleware('throttle:care-documents-read');
         Route::delete('/care/documents/{id}',[C::class,'removeDocument'])->whereNumber('id');
         Route::get('/pharmacy/partners',[R::class,'partners']);
+        Route::get('/pharmacy/locations',[R::class,'locations']);
         Route::get('/pharmacy/requests',[R::class,'index']);
         Route::post('/pharmacy/requests',[R::class,'create'])->middleware('throttle:pharmacy-requests-write');
         Route::post('/pharmacy/requests/{id}/action',[R::class,'action'])->whereNumber('id');

@@ -53,6 +53,7 @@ Route::middleware('auth')->prefix('admin/pilot')->group(function(){
     Route::get('/',[PA::class,'index'])->middleware(AP::class.':subscriptions');
     Route::post('/grant',[PA::class,'grant'])->middleware('throttle:pilot-grant')->middleware(AP::class.':subscriptions');
     Route::post('/partners',[PA::class,'partner'])->middleware(AP::class.':partners-manage');
+    Route::post('/partners/{id}/location',[PA::class,'location'])->whereNumber('id')->middleware(AP::class.':partners-manage');
     Route::post('/partners/{id}',[PA::class,'approval'])->whereNumber('id')->middleware(AP::class.':partners-manage');
 });
 Route::get('/partner/login',[P::class,'loginPage']);
