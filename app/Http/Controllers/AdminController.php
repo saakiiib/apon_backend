@@ -1,17 +1,19 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\User;
+use App\Support\AdminAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 class AdminController extends Controller {
-    public function loginPage() { return view('admin-login'); }
+    public function loginPage() { return response()->view('admin-login')->header('Cache-Control','private, no-store'); }
     public function login(Request $r) {
         $v=$r->validate(['email'=>'required|email|max:254','password'=>'required|string|max:128']);
-        if (!Auth::attempt(['email'=>strtolower(trim($v['email'])),'password'=>$v['password'],'is_admin'=>true])) return back()->withErrors(['email'=>'Invalid credentials.']);
-        $r->session()->regenerate(); return redirect('/admin');
+        if (strlen($v['password'])>72 || !Auth::attempt(['email'=>strtolower(trim($v['email'])),'password'=>$v['password'],'is_admin'=>true,'is_partner'=>false])) return back()->withErrors(['email'=>'Invalid credentials.']);
+        if (!AdminAccess::active($r->user())) { Auth::logout(); $r->session()->invalidate(); $r->session()->regenerateToken(); return back()->withErrors(['email'=>'Invalid credentials.']); }
+        $r->session()->regenerate(); $r->session()->put('ops_admin_session_version',(int)$r->user()->admin_session_version); return redirect(AdminAccess::home($r->user()));
     }
-    private function admin(Request $r): void { abort_unless($r->user()?->is_admin,403); }
+    private function admin(Request $r): void { abort_unless($r->user()?->is_admin && !$r->user()->is_partner,403); }
     public function dashboard(Request $r) {
         $this->admin($r);
         return view('admin-dashboard',['accounts'=>User::where('is_admin',false)->where('is_partner',false)->count(),'verified'=>DB::table('medicine_catalogue')->whereNotNull('verified_at')->whereNotNull('verified_by')->count(),'catalogue'=>DB::table('medicine_catalogue')->orderByDesc('id')->paginate(20),'events'=>DB::table('platform_audit_events')->where('subject_type','medicine')->orderByDesc('id')->limit(10)->get()]);

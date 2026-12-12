@@ -6,6 +6,7 @@ use App\Http\Controllers\RefillPilotController as R;
 use App\Http\Controllers\CareShareController as S;
 Route::prefix('v1')->group(function(){
     Route::get('/status',[P::class,'status'])->middleware('throttle:api-public');
+    Route::get('/app-info',[P::class,'appInfo'])->middleware('throttle:api-public');
     Route::get('/plans',[P::class,'plans'])->middleware('throttle:api-public');
     Route::get('/catalogue',[P::class,'catalogue'])->middleware('throttle:api-public');
     Route::post('/auth/register',[P::class,'register'])->middleware('throttle:auth-register');

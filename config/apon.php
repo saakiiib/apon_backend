@@ -1,5 +1,6 @@
 <?php
 return [
+    'admin_brand' => env('APON_ADMIN_BRAND', 'HealthOS'),
     // Invite-only staging by default. Public registration awaits email verification and legal review.
     'share_pilot' => env('APON_SHARE_PILOT', false),
     'care_pilot' => env('APON_CARE_PILOT', false),

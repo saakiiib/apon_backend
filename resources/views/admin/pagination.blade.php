@@ -1,0 +1,1 @@
+@if($rows->hasPages())<div class="pagination"><span class="small">{{$rows->firstItem()}}–{{$rows->lastItem()}} of {{$rows->total()}}</span><div>@if($rows->previousPageUrl())<a class="button outline" href="{{$rows->previousPageUrl()}}">Previous</a>@endif @if($rows->nextPageUrl())<a class="button outline" href="{{$rows->nextPageUrl()}}">Next</a>@endif</div></div>@endif

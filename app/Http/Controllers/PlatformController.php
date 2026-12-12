@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 class PlatformController extends Controller {
+    public function appInfo() {
+        $settings=\App\Support\Operations::settings();
+        return response()->json(['brand'=>'HealthOS','ios_version'=>$settings['ios_version'],'android_version'=>$settings['android_version'],'announcement'=>\App\Support\Operations::published('app_notice'),'force_update'=>false,'staging_only'=>true])->header('Cache-Control','no-store');
+    }
     public function plans() { return response()->json([
         'plans'=>config('apon.plans'), 'premium_checkout_enabled'=>false, 'pharmacy_orders_enabled'=>false,
         'staging_signup'=> app()->environment(['local','staging','testing']) && (bool) config('apon.staging_signup'), 'release'=>'V6-RC1', 'prices_provisional'=>true, 'care_pilot_enabled'=>Pilot::enabled(),'share_pilot_enabled'=>Pilot::enabled() && (bool)config('apon.share_pilot'),

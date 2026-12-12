@@ -5,9 +5,9 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 class PilotAdminController extends Controller {
-    private function guard(Request $r): void {Pilot::guard(); abort_unless($r->user()?->is_admin,403);}
+    private function guard(Request $r): void {Pilot::guard(); abort_unless($r->user()?->is_admin && !$r->user()->is_partner,403);}
     public function index(Request $r) {
-        $this->guard($r); return response()->view('pilot-admin',['partners'=>DB::table('pharmacy_partners')->orderByDesc('id')->paginate(25),'premiumCount'=>User::where('premium_until','>',now())->where('is_admin',false)->where('is_partner',false)->count(),'requestCounts'=>DB::table('refill_requests')->select('status',DB::raw('count(*) as total'))->groupBy('status')->get()])->header('Cache-Control','no-store');
+        $this->guard($r); return redirect('/admin/subscriptions')->header('Cache-Control','no-store');
     }
     public function grant(Request $r) {
         $this->guard($r); $v=$r->validate(['email'=>'required|email|max:254','days'=>'required|integer|min:0|max:30']);

@@ -64,3 +64,6 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## V6-RC1
+See `HANDOVER_V6_RC1.md` for additive migration, flags and staging instructions.
