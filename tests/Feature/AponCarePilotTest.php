@@ -32,5 +32,19 @@ class AponCarePilotTest extends TestCase {
         Sanctum::actingAs($u,['mobile']);$this->postJson('/api/v1/pharmacy/requests/'.$id.'/action',['action'=>'confirm','expected_quote_paisa'=>99])->assertConflict();$this->postJson('/api/v1/pharmacy/requests/'.$id.'/action',['action'=>'confirm','expected_quote_paisa'=>100])->assertNoContent();
         $this->actingAs($operator,'web')->post('/partner/requests/'.$id,['action'=>'simulate_complete'])->assertRedirect();$this->assertDatabaseHas('refill_requests',['id'=>$id,'status'=>'simulated_complete']);
     }
+    public function test_basic_can_browse_only_approved_pharmacies():void {
+        $this->enable(); [, $approved]=$this->partner(); [, $suspended]=$this->partner();
+        DB::table('pharmacy_partners')->where('id',$suspended)->update(['approved'=>false]);
+        Sanctum::actingAs($this->consumer(),['mobile']);
+        $this->getJson('/api/v1/pharmacy/partners')->assertOk()->assertJsonCount(1,'items')->assertJsonPath('items.0.id',$approved)->assertJsonMissingPath('items.0.licence_reference');
+        $this->postJson('/api/v1/pharmacy/requests',['partner_id'=>$suspended,'description'=>'Fictional request','fictional'=>true])->assertUnprocessable();
+    }
+    public function test_extended_readings_validate_units_and_entitlement():void {
+        $this->enable(); $reading=['kind'=>'reading','type'=>'heart_rate','value'=>72,'unit'=>'bpm','recorded_at'=>'2026-12-12T12:00:00+00:00','fictional'=>true];
+        Sanctum::actingAs($this->consumer(),['mobile']); $this->postJson('/api/v1/care/entries',$reading)->assertForbidden();
+        Sanctum::actingAs($this->consumer(true),['mobile']); $this->postJson('/api/v1/care/entries',$reading)->assertCreated()->assertJsonPath('item.data.unit','bpm');
+        $this->postJson('/api/v1/care/entries',array_replace($reading,['unit'=>'kg']))->assertUnprocessable();
+        $this->postJson('/api/v1/care/entries',array_replace($reading,['type'=>'oxygen_saturation','unit'=>'percent','value'=>101]))->assertUnprocessable();
+    }
     public function test_partner_cannot_access_consumer_api():void {$this->enable();[$u,$id]=$this->partner();Sanctum::actingAs($u,['mobile']);$this->getJson('/api/v1/care/documents')->assertForbidden();$this->getJson('/api/v1/me')->assertForbidden();}
 }

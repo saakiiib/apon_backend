@@ -17,11 +17,12 @@ class CarePilotController extends Controller {
         $u=Pilot::consumer($r); $kind=$r->validate(['kind'=>'required|in:profile,reading,appointment','fictional'=>'required|accepted'])['kind'];
         $rules=match($kind){
             'profile'=>['name'=>'required|string|max:80','relationship'=>'required|in:self,fictional_family'],
-            'reading'=>['type'=>'required|in:blood_pressure,glucose,weight','value'=>'required|numeric|min:0.01|max:1000','secondary'=>'required_if:type,blood_pressure|prohibited_unless:type,blood_pressure|nullable|numeric|min:0.01|max:400','unit'=>'required|in:mmHg,mg/dL,mmol/L,kg','recorded_at'=>'required|date_format:Y-m-d\TH:i:sP'],
+            'reading'=>['type'=>'required|in:blood_pressure,glucose,weight,heart_rate,temperature,oxygen_saturation,hba1c,cholesterol','value'=>'required|numeric|min:0.01|max:1000','secondary'=>'required_if:type,blood_pressure|prohibited_unless:type,blood_pressure|nullable|numeric|min:0.01|max:400','unit'=>'required|in:mmHg,mg/dL,mmol/L,kg,bpm,C,percent','recorded_at'=>'required|date_format:Y-m-d\TH:i:sP'],
             'appointment'=>['title'=>'required|string|max:120','scheduled_at'=>'required|date_format:Y-m-d\TH:i:sP','note'=>'nullable|string|max:500'],
         };
         $data=$r->validate($rules);
-        if($kind==='reading') abort_unless(in_array($data['unit'],match($data['type']){'blood_pressure'=>['mmHg'],'glucose'=>['mg/dL','mmol/L'],'weight'=>['kg']},true),422,'Unit does not match reading type.');
+        if($kind==='reading') abort_unless(in_array($data['unit'],match($data['type']){'blood_pressure'=>['mmHg'],'glucose'=>['mg/dL','mmol/L'],'weight'=>['kg'],'heart_rate'=>['bpm'],'temperature'=>['C'],'oxygen_saturation','hba1c'=>['percent'],'cholesterol'=>['mg/dL','mmol/L']},true),422,'Unit does not match reading type.');
+        if($kind==='reading' && in_array($data['type'],['oxygen_saturation','hba1c'],true)) abort_if($data['value']>100,422,'Percentage cannot exceed 100.');
         $row=DB::transaction(function() use($u,$kind,$data){
             $locked=User::whereKey($u->id)->lockForUpdate()->firstOrFail(); abort_unless(Pilot::premium($locked),403);
             $count=DB::table('care_entries')->where('user_id',$u->id)->where('kind',$kind)->count();

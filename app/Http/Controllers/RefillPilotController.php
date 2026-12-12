@@ -5,7 +5,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 class RefillPilotController extends Controller {
-    public function partners(Request $r) {Pilot::consumer($r); return Pilot::json(['items'=>DB::table('pharmacy_partners')->where('approved',true)->orderBy('id')->limit(100)->get(['id','name','area'])]);}
+    public function partners(Request $r) {Pilot::consumer($r); return Pilot::json(['items'=>DB::table('pharmacy_partners')->where('approved',true)->orderBy('name')->orderBy('id')->limit(100)->get(['id','name','area'])]);}
     public function index(Request $r) {$u=Pilot::consumer($r); $rows=DB::table('refill_requests')->where('user_id',$u->id)->orderByDesc('id')->limit(100)->get(); return Pilot::json(['items'=>$rows->map(fn($r)=>['id'=>$r->id,'partner_id'=>$r->pharmacy_partner_id,'description'=>Crypt::decryptString($r->request_cipher),'status'=>$r->status,'quote_paisa'=>$r->quote_paisa])->all()]);}
     public function create(Request $r) {
         $u=Pilot::consumer($r); $v=$r->validate(['partner_id'=>'required|integer','description'=>'required|string|max:300','fictional'=>'required|accepted']);
