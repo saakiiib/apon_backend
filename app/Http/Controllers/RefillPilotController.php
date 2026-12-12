@@ -9,7 +9,7 @@ class RefillPilotController extends Controller {
         Pilot::consumer($r);
         $v = $r->validate([
             'q'=>'nullable|string|max:100', 'district'=>'nullable|string|max:80',
-            'area'=>'nullable|string|max:120', 'page'=>'nullable|integer|min:1|max:100000',
+            'area'=>'nullable|string|max:120','latitude'=>'nullable|required_with:longitude|numeric|between:-90,90','longitude'=>'nullable|required_with:latitude|numeric|between:-180,180', 'page'=>'nullable|integer|min:1|max:100000',
         ]);
         $query = DB::table('pharmacy_partners')->where('approved', true);
         // Bind all values. Escape wildcard syntax for literal substring matching.
@@ -30,7 +30,16 @@ class RefillPilotController extends Controller {
             $query->whereRaw('LOWER(area) = ?', [mb_strtolower(trim($v['area']))]);
         }
         // Existing V7/V8 clients receive up to 100 items as before. V9 sends page.
-        $columns = ['id','name','area','district','public_address'];
+        $columns = ['id','name','area','district','public_address','phone','opening_hours','latitude','longitude'];
+        // Coordinate-based requests are optional; do not infer coordinates from addresses.
+        if(isset($v['latitude'],$v['longitude'])) {
+            $lat=deg2rad((float)$v['latitude']); $lng=deg2rad((float)$v['longitude']);
+            $rows=$query->whereNotNull('latitude')->whereNotNull('longitude')->get($columns)->map(function($p)use($lat,$lng){
+                $a=sin((deg2rad((float)$p->latitude)-$lat)/2)**2+cos($lat)*cos(deg2rad((float)$p->latitude))*sin((deg2rad((float)$p->longitude)-$lng)/2)**2;
+                $p->distance_km=round(6371*2*asin(sqrt(max(0,min(1,$a)))),2);return $p;
+            })->sortBy([['distance_km','asc'],['id','asc']])->values();
+            $page=(int)($v['page']??1);return Pilot::json(['items'=>$rows->slice(($page-1)*25,25)->values(),'next_page'=>$rows->count()>$page*25?$page+1:null]);
+        }
         $query->orderBy('name')->orderBy('id');
         if (!isset($v['page'])) return Pilot::json(['items'=>$query->limit(100)->get($columns)]);
         $page = (int)$v['page'];

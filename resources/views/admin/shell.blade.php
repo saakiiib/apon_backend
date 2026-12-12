@@ -13,9 +13,9 @@ $navigation=[
 @if(collect($items)->contains(fn($item)=>\App\Support\AdminAccess::allows(auth()->user(),$item[4])))
 <div class="nav-group">{{$group}}</div>@foreach($items as [$key,$url,$label,$symbol,$permission])@if(\App\Support\AdminAccess::allows(auth()->user(),$permission))<a href="{{$url}}" @if($section===$key || (in_array($section,['edit','import'])&&$key==='catalogue')) aria-current="page" @endif><span class="nav-icon" aria-hidden="true">{{$symbol}}</span>{{$label}}</a>@endif @endforeach
 @endif @endforeach</nav>
-<div class="side-bottom"><div class="env"><span class="dot"></span> Restricted staging</div><small>Fictional data only · Admin V6.3</small></div></aside>
+<div class="side-bottom"><div class="env"><span class="dot"></span> Restricted staging</div><small>Sample data only · Admin V11</small></div></aside>
 <div class="body"><header class="topbar"><div><span class="crumb">Workspace / </span><strong>@yield('title','Overview')</strong></div><div class="top-actions"><span class="admin-label">{{\App\Support\AdminAccess::ROLES[\App\Support\AdminAccess::role(auth()->user())]??'Super Admin'}}</span><form action="/admin/logout" method="post">@csrf<button class="button outline">Sign out</button></form></div></header><main id="main" tabindex="-1">
 @if(session('status'))<div role="status" class="notice success">{{session('status')}}</div>@endif
 @if($errors->any())<div role="alert" class="notice error"><strong>Please check the following:</strong><ul>@foreach($errors->all() as $error)<li>{{$error}}</li>@endforeach</ul></div>@endif
 @yield('content')
-</main><footer>© Mento Software · Admin V6.3 / API v1 <span>Clinical data excluded from operations workspace</span></footer></div></div></body></html>
+</main><footer>© Mento Software · Admin V11 / API v1 <span>Clinical data excluded from operations workspace</span></footer></div></div></body></html>

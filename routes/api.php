@@ -14,10 +14,12 @@ Route::prefix('v1')->group(function(){
     Route::middleware(['auth:sanctum','throttle:api-authenticated'])->group(function(){
         Route::get('/care/entries',[C::class,'index']);
         Route::post('/care/entries',[C::class,'create']);
+        Route::patch('/care/entries/{id}',[C::class,'updateEntry'])->whereNumber('id');
         Route::delete('/care/entries/{id}',[C::class,'delete'])->whereNumber('id');
         Route::get('/care/documents',[C::class,'documents']);
         Route::post('/care/documents',[C::class,'upload'])->middleware('throttle:care-documents-write');
         Route::get('/care/documents/{id}',[C::class,'download'])->whereNumber('id')->middleware('throttle:care-documents-read');
+        Route::patch('/care/documents/{id}',[C::class,'updateDocument'])->whereNumber('id')->middleware('throttle:care-documents-write');
         Route::delete('/care/documents/{id}',[C::class,'removeDocument'])->whereNumber('id');
         Route::get('/pharmacy/partners',[R::class,'partners']);
         Route::get('/pharmacy/locations',[R::class,'locations']);
@@ -30,6 +32,7 @@ Route::prefix('v1')->group(function(){
         Route::get('/care/shares/{id}',[S::class,'reading'])->whereNumber('id');
         Route::delete('/care/shares/{id}',[S::class,'revoke'])->whereNumber('id');
         Route::get('/me',[P::class,'me']);
+        Route::patch('/me',[P::class,'updateProfile']);
         Route::post('/auth/logout',[P::class,'logout']);
         Route::delete('/me',[P::class,'deleteAccount'])->middleware('throttle:account-delete');
     });

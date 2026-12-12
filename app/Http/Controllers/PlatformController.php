@@ -4,6 +4,7 @@ use App\Models\User;
 use App\Support\Pilot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -12,14 +13,18 @@ class PlatformController extends Controller {
         $settings=\App\Support\Operations::settings();
         return response()->json(['brand'=>'HealthOS','ios_version'=>$settings['ios_version'],'android_version'=>$settings['android_version'],'announcement'=>\App\Support\Operations::published('app_notice'),'force_update'=>false,'staging_only'=>true])->header('Cache-Control','no-store');
     }
+    public static function currentPlans(): array {
+        $settings=\App\Support\Operations::settings();
+        return array_map(static function($plan) use($settings){ if($plan['id']==='premium'){ $plan['monthly_bdt']=(int)$settings['premium_monthly_bdt']; $plan['annual_bdt']=(int)$settings['premium_annual_bdt']; } return $plan; },config('apon.plans'));
+    }
     public function plans() { return response()->json([
-        'plans'=>config('apon.plans'), 'premium_checkout_enabled'=>false, 'pharmacy_orders_enabled'=>false,
-        'staging_signup'=> app()->environment(['local','staging','testing']) && (bool) config('apon.staging_signup'), 'release'=>'V6-RC1', 'prices_provisional'=>true, 'care_pilot_enabled'=>Pilot::enabled(),'share_pilot_enabled'=>Pilot::enabled() && (bool)config('apon.share_pilot'),
+        'plans'=>self::currentPlans(), 'premium_checkout_enabled'=>false, 'pharmacy_orders_enabled'=>false,
+        'staging_signup'=> app()->environment(['local','staging','testing']) && (bool) config('apon.staging_signup'), 'release'=>'V11', 'prices_provisional'=>true, 'care_pilot_enabled'=>Pilot::enabled(),'share_pilot_enabled'=>Pilot::enabled() && (bool)config('apon.share_pilot'),
     ]); }
     public function status() {
-        return response()->json(['release'=>'V6-RC1','api_version'=>1,'environment'=>'staging','medical_sync_enabled'=>false,'care_pilot_enabled'=>Pilot::enabled(),'share_pilot_enabled'=>Pilot::enabled() && (bool)config('apon.share_pilot'),'premium_checkout_enabled'=>false,'pharmacy_orders_enabled'=>false])->header('Cache-Control','no-store');
+        return response()->json(['release'=>'V11','api_version'=>1,'environment'=>'staging','medical_sync_enabled'=>false,'care_pilot_enabled'=>Pilot::enabled(),'share_pilot_enabled'=>Pilot::enabled() && (bool)config('apon.share_pilot'),'premium_checkout_enabled'=>false,'pharmacy_orders_enabled'=>false])->header('Cache-Control','no-store');
     }
-    private function account(User $user): array { return ['id'=>$user->id,'name'=>$user->name,'email'=>$user->email,'plan'=>Pilot::premium($user)?'premium':'basic','premium_active'=>Pilot::premium($user)]; }
+    private function account(User $user): array { return ['id'=>$user->id,'name'=>$user->name,'email'=>$user->email,'plan'=>Pilot::premium($user)?'premium':'basic','premium_active'=>Pilot::premium($user),'premium_until'=>$user->premium_until?->toIso8601String(),'profile'=>$user->care_profile_cipher ? json_decode(Crypt::decryptString($user->care_profile_cipher),true,512,JSON_THROW_ON_ERROR) : (object)[],'email_verified'=>$user->email_verified_at!==null]; }
     public function register(Request $r) {
         abort_unless(app()->environment(['local','staging','testing']) && config('apon.staging_signup'),403);
         $email=$r->input('email'); if (is_string($email)) $r->merge(['email'=>strtolower(trim($email))]);
@@ -38,6 +43,11 @@ class PlatformController extends Controller {
         abort_unless(!$r->user()->is_admin && !$r->user()->is_partner && $r->user()->currentAccessToken() instanceof \Laravel\Sanctum\PersonalAccessToken && $r->user()->tokenCan('mobile'),403);
     }
     public function me(Request $r) { $this->mobile($r); return response()->json(['account'=>$this->account($r->user())])->header('Cache-Control','no-store'); }
+    public function updateProfile(Request $r) {
+        $u=Pilot::consumer($r); $v=$r->validate(['name'=>'required|string|max:100','district'=>'nullable|string|max:80','area'=>'nullable|string|max:120','mobile'=>'nullable|string|max:40','fictional'=>'required|accepted']);
+        DB::transaction(function()use($u,$v){$locked=User::whereKey($u->id)->lockForUpdate()->firstOrFail();$locked->name=$v['name'];$locked->care_profile_cipher=Crypt::encryptString(json_encode(array_intersect_key($v,array_flip(['district','area','mobile'])),JSON_THROW_ON_ERROR));$locked->save();Pilot::audit($u,'account.profile_updated','account',$u->id);});
+        return Pilot::json(['account'=>$this->account($u->fresh())]);
+    }
     public function logout(Request $r) { $this->mobile($r); $token=$r->user()->currentAccessToken(); abort_unless($token instanceof \Laravel\Sanctum\PersonalAccessToken,403); $token->delete(); return response()->noContent(); }
     public function deleteAccount(Request $r) {
         $this->mobile($r);

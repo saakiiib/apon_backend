@@ -14,6 +14,8 @@ Route::post('/admin/login',[A::class,'login'])->middleware('throttle:admin-login
 Route::middleware('auth')->prefix('admin')->group(function(){
     Route::get('/',[W::class,'dashboard'])->middleware(AP::class.':overview');
     Route::get('/accounts',[W::class,'accounts'])->middleware(AP::class.':accounts');
+    Route::get('/accounts/{id}/membership',[PA::class,'membershipPage'])->whereNumber('id')->middleware(AP::class.':subscriptions')->middleware(AP::class.':accounts');
+    Route::post('/accounts/{id}/membership',[PA::class,'membership'])->whereNumber('id')->middleware('throttle:pilot-grant')->middleware(AP::class.':subscriptions')->middleware(AP::class.':accounts');
     Route::post('/accounts/provision',[W::class,'provision'])->middleware('throttle:pilot-grant')->middleware(AP::class.':accounts');
     Route::post('/accounts/{id}/revoke-sessions',[W::class,'revokeSessions'])->whereNumber('id')->middleware('throttle:pilot-grant')->middleware(AP::class.':accounts');
     Route::get('/medicines',[W::class,'catalogue'])->middleware(AP::class.':catalogue');

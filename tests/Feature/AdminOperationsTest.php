@@ -62,7 +62,7 @@ class AdminOperationsTest extends TestCase {
     }
     public function test_settings_advisory_and_monitoring():void {
         $this->actingAs($this->admin());$this->post('/admin/settings',['premium_monthly_bdt'=>159,'premium_annual_bdt'=>1599,'scenario_fee_bps'=>250,'ios_version'=>'1.6.0','android_version'=>'1.6.0','confirmation'=>1])->assertRedirect('/admin/settings');
-        $this->getJson('/api/v1/app-info')->assertJsonPath('ios_version','1.6.0')->assertJsonPath('force_update',false);$this->getJson('/api/v1/plans')->assertJsonPath('plans.1.monthly_bdt',149);
+        $this->getJson('/api/v1/app-info')->assertJsonPath('ios_version','1.6.0')->assertJsonPath('force_update',false);$this->getJson('/api/v1/plans')->assertJsonPath('plans.1.monthly_bdt',159);
         $this->post('/admin/monitor/check')->assertRedirect('/admin/monitor');$this->assertDatabaseCount('ops_health_checks',1);
         $this->post('/admin/monitor/backup',['kind'=>'restore_test','reference'=>'TEST-RESTORE','performed_at'=>now()->subHour()->format('Y-m-d\TH:i'),'confirmation'=>1])->assertRedirect('/admin/monitor');$this->assertDatabaseHas('ops_backup_checks',['kind'=>'restore_test','reference'=>'TEST-RESTORE']);
     }

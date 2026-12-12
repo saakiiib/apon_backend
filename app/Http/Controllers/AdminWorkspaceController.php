@@ -16,16 +16,17 @@ class AdminWorkspaceController extends Controller
         $accounts=$this->consumers()->count();
         $premium=Pilot::enabled()?$this->consumers()->where('premium_until','>',now())->count():0;
         $published=DB::table('medicine_catalogue')->whereNotNull('verified_at')->whereNotNull('verified_by')->count();
-        $metrics=['Consumer accounts'=>$accounts,'Active test Premium'=>$premium,'Published medicines'=>$published,'Approved test pharmacies'=>DB::table('pharmacy_partners')->where('approved',true)->count()];
+        $metrics=['Consumer accounts'=>$accounts,'Active test Premium'=>$premium,'Basic accounts'=>$accounts-$premium,'Expired memberships'=>$this->consumers()->where('premium_until','<=',now())->count(),'Expiring in 7 days'=>$this->consumers()->where('premium_until','>',now())->where('premium_until','<=',now()->addDays(7))->count(),'Published medicines'=>$published,'Approved test pharmacies'=>DB::table('pharmacy_partners')->where('approved',true)->count()];
         $days=[]; $start=now()->startOfDay()->subDays(6);
         for($i=0;$i<7;$i++){ $day=$start->copy()->addDays($i); $days[]=['label'=>$day->format('D d'),'count'=>$this->consumers()->where('created_at','>=',$day)->where('created_at','<',$day->copy()->addDay())->count()]; }
         return $this->page('overview',compact('metrics','days','accounts','premium')+['openTickets'=>DB::table('ops_tickets')->whereIn('state',['open','in_progress'])->count(),'lastCheck'=>DB::table('ops_health_checks')->orderByDesc('id')->first(),'drafts'=>DB::table('medicine_catalogue')->count()-$published,'events'=>DB::table('platform_audit_events')->orderByDesc('id')->limit(6)->get(),'requests'=>DB::table('refill_requests')->select('status',DB::raw('count(*) as total'))->groupBy('status')->orderBy('status')->get()]);
     }
     public function accounts(Request $r) {
-        $this->guard($r); $v=$r->validate(['q'=>'nullable|string|max:100','plan'=>'nullable|in:basic,premium']); $q=trim($v['q']??''); $plan=$v['plan']??'';
+        $this->guard($r); $v=$r->validate(['q'=>'nullable|string|max:100','plan'=>'nullable|in:basic,premium,expired']); $q=trim($v['q']??''); $plan=$v['plan']??'';
         $rows=$this->consumers(); if($q!=='') $rows->where(fn($b)=>$b->where('name','like','%'.$q.'%')->orWhere('email','like','%'.$q.'%'));
         if($plan==='premium') { if(Pilot::enabled()) $rows->where('premium_until','>',now()); else $rows->whereRaw('1=0'); }
         if($plan==='basic' && Pilot::enabled()) $rows->where(fn($b)=>$b->whereNull('premium_until')->orWhere('premium_until','<=',now()));
+        if($plan==='expired') $rows->where('premium_until','<=',now());
         return $this->page('accounts',['rows'=>$rows->orderByDesc('id')->paginate(25,['id','name','email','premium_until','created_at'])->appends($v),'q'=>$q,'plan'=>$plan]);
     }
     public function provision(Request $r) {
