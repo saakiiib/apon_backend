@@ -49,4 +49,17 @@ class AdminWorkspaceTest extends TestCase {
             ->assertRedirect('/admin/subscriptions');
         $this->assertNull($consumer->fresh()->premium_until);
     }
+    public function test_membership_extend_accepts_string_days_from_browser_form(): void {
+        // Extend receives days as a string from the form too; addDays() needs the cast.
+        $a=$this->admin(); $consumer=User::factory()->create(['premium_until'=>now()->addDays(10)]);
+        config(['apon.care_pilot'=>true]);
+        $this->actingAs($a)->from('/admin/accounts/'.$consumer->id.'/membership')
+            ->post('/admin/accounts/'.$consumer->id.'/membership',['action'=>'extend','days'=>'30','reason'=>'Regression test','confirmation'=>'1'])
+            ->assertRedirect('/admin/accounts/'.$consumer->id.'/membership')
+            ->assertSessionHas('status','Test membership updated. No payment collected.');
+        $consumer->refresh();
+        $this->assertTrue($consumer->premium_until->greaterThan(now()->addDays(39)));
+        $this->assertTrue($consumer->premium_until->lessThan(now()->addDays(41)));
+        $this->assertDatabaseHas('platform_audit_events',['action'=>'premium.extend','subject_id'=>$consumer->id]);
+    }
 }
